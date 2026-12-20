@@ -487,7 +487,7 @@ func setArgs(args []string) string {
 // Windows allows, and removed at the next launch (cleanUpdateLeftovers).
 // dir gets the list of its entries, which moves into target with them.
 func swapFiles(dir, target string) error {
-	entries, err := os.ReadDir(dir)
+	entries, err := readDirBounded(dir)
 	if err != nil {
 		return err
 	}
@@ -670,9 +670,14 @@ func cleanUpdateLeftovers() {
 	if runtime.GOOS == "darwin" || startExe == "" {
 		return
 	}
-	olds, _ := filepath.Glob(filepath.Join(filepath.Dir(startExe), ".*.old-*"))
-	for _, p := range olds {
-		_ = os.RemoveAll(p)
+	// Not filepath.Glob, which reads the whole folder however long its
+	// listing goes on (readDirBounded).
+	dir := filepath.Dir(startExe)
+	entries, _ := readDirBounded(dir)
+	for _, e := range entries {
+		if ok, _ := filepath.Match(".*.old-*", e.Name()); ok {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
 	}
 }
 
